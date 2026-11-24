@@ -1,0 +1,55 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(.env)",
+      "Read(.env.*)",
+      "Read(.secrets)",
+      "Read(*.secret)",
+      "Read(*.secrets)",
+      "Read(*.pem)",
+      "Read(*.key)",
+      "Read(*.p12)",
+      "Read(*.pfx)",
+      "Read(*.jks)",
+      "Read(*.keystore)",
+      "Read(credentials)",
+      "Read(credentials.*)",
+      "Read(*credentials*)",
+      "Read(*.token)",
+      "Read(.idea/**)",
+      "Read(.vscode/**)",
+      "Read(target/**)",
+      "Read(*.iml)",
+      "Read(.classpath)",
+      "Read(.project)",
+      "Edit(.env)",
+      "Edit(.env.*)",
+      "Edit(.secrets)",
+      "Edit(*.secret)",
+      "Edit(*.secrets)",
+      "Edit(*.pem)",
+      "Edit(*.key)",
+      "Edit(*.p12)",
+      "Edit(*.pfx)",
+      "Edit(*.jks)",
+      "Edit(*.keystore)",
+      "Edit(target/**)",
+      "Edit(.idea/**)",
+      "Edit(.vscode/**)",
+      "Edit(*.iml)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Glob|Grep",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/block-sensitive-paths.sh"
+          }
+        ]
+      }
+    ]
+  }
+}

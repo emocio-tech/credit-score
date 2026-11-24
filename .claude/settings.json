@@ -57,6 +57,15 @@
             "command": "bash .claude/hooks/block-sensitive-paths.sh"
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -r '.tool_input.command // \"\"' | grep -qE '(^|[;&|]+\\s*)git\\s+(push|commit)(\\s|$)' && echo '{\"continue\":false,\"stopReason\":\"git push and git commit are blocked at the project level.\"}' || true"
+          }
+        ]
       }
     ]
   }

@@ -13,8 +13,8 @@ paths=$(printf '%s' "$input" | jq -r '
   ] | join(" ")
 ' 2>/dev/null) || paths=""
 
-# Patterns: secrets/keys + IDE config + build output
-SENSITIVE='\.(env|secrets?|pem|key|p12|pfx|jks|keystore|iml|token)(\s|$|\.|/)|(\.idea|\.vscode)(/| |$)|(^|[ /])target(/| |$)|credentials'
+# Patterns: secrets/keys + IDE config + build output + Spring/cloud config files
+SENSITIVE='\.(env|secrets?|pem|key|p12|pfx|jks|keystore|iml|token)(\s|$|\.|/)|(\.idea|\.vscode)(/| |$)|(^|[ /])target(/| |$)|credentials|(application|bootstrap)([-.].*)?(\.(properties|ya?ml))'
 
 if echo "$paths" | grep -qE "$SENSITIVE"; then
   printf '{"continue":false,"stopReason":"Blocked: references a sensitive or noise path (.env, .secrets, .idea, .vscode, target/, keys, certs)"}\n'

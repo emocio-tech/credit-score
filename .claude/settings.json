@@ -36,7 +36,15 @@
       "Edit(target/**)",
       "Edit(.idea/**)",
       "Edit(.vscode/**)",
-      "Edit(*.iml)"
+      "Edit(*.iml)",
+      "Read(**/application*.properties)",
+      "Read(**/application*.yml)",
+      "Read(**/bootstrap*.properties)",
+      "Read(**/bootstrap*.yml)",
+      "Edit(**/application*.properties)",
+      "Edit(**/application*.yml)",
+      "Edit(**/bootstrap*.properties)",
+      "Edit(**/bootstrap*.yml)"
     ]
   },
   "hooks": {

@@ -1,7 +1,10 @@
 package com.creditscore.controller;
 
 import com.creditscore.controller.doc.ConversationControllerDoc;
+import com.creditscore.service.EtatChatService;
 import com.creditscore.service.tools.ToolsService;
+import com.creditscore.service.tools.dossier.DossierService;
+import com.creditscore.service.tools.tools.CreditTools;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.memory.ChatMemory;
@@ -19,6 +22,11 @@ import java.util.UUID;
 @RequestMapping("/api")
 public class ConversationController implements ConversationControllerDoc {
 
+    private static final String ACCUEIL =
+            "Bonjour, je suis Marie, votre assistante virtuelle. "
+                    + "Je vais vous aider à préparer votre demande de crédit. Quel projet souhaitez-vous financer ?";
+
+
     private static final String START_CONVERSATION_PROMPT= """
             Présente-toi en suivant strictement la formule d'ouverture définie dans le prompt système.
             Ajoute ensuite 1 à 2 phrases engageantes pour inviter le client à parler de son projet de crédit,
@@ -27,22 +35,30 @@ public class ConversationController implements ConversationControllerDoc {
     private final String systemPrompt;
     private final ChatClient chatClient;
     private final ToolsService toolsService;
+    private  final EtatChatService etatChatService;
+    private  final DossierService dossierService;
+    private  final CreditTools creditTools;
     private final ChatMemory chatMemory = MessageWindowChatMemory.builder()
             .chatMemoryRepository(new InMemoryChatMemoryRepository())
             .build();
 
-    public ConversationController(ChatClient chatClient, ToolsService toolsService) throws IOException {
+    public ConversationController(ChatClient chatClient, ToolsService toolsService, CreditTools creditTools, EtatChatService etatChatService, DossierService dossierService) throws IOException {
         this.chatClient = chatClient;
         this.toolsService = toolsService;
+        this.creditTools = creditTools;
+        this.etatChatService =  etatChatService;
+        this.dossierService = dossierService;
         this.systemPrompt = new ClassPathResource("prompt/system-prompt.md")
                 .getContentAsString(StandardCharsets.UTF_8);
     }
 
-    // Initiate a new conversation — backend sends Marie's opening greeting, no user message needed.
-    @PostMapping(value = "/conversations/start")
-    public Map<String, String> start() {
+
+    // Initialise une conversation : crée le dossier et renvoie l'accueil fixe (pas d'appel LLM, rien en mémoire)
+    @PostMapping("/conversations/start")
+    public EtatChat start() {
         String conversationId = UUID.randomUUID().toString();
-        String greeting = chatClient.prompt()
+        dossierService.creer(conversationId);
+        String content = chatClient.prompt()
                 .system(systemPrompt)
                 .advisors(a -> a
                         .advisors(MessageChatMemoryAdvisor.builder(chatMemory).build())
@@ -50,21 +66,24 @@ public class ConversationController implements ConversationControllerDoc {
                 .user(START_CONVERSATION_PROMPT)
                 .call()
                 .content();
-        return Map.of("conversationId", conversationId, "content", greeting);
+        return etatChatService.construire(conversationId, content, etatChatService.instantane(conversationId));       // après le LLM
     }
 
-    @PostMapping(value = "/conversations/{conversationId}/messages")
-    public Map<String, String> chat(@PathVariable String conversationId,
-                                    @RequestBody String message) {
-        String chatResponse = chatClient.prompt()
+    @PostMapping("/conversations/{conversationId}/messages")
+    public EtatChat chat(@PathVariable String conversationId,
+                         @RequestBody String message) {
+        Map<String, Object> avant = etatChatService.instantane(conversationId);   // avant le LLM
+
+        String content = chatClient.prompt()
                 .system(systemPrompt)
-                .advisors(a -> a
-                        .advisors(MessageChatMemoryAdvisor.builder(chatMemory).build())
-                        .param(ChatMemory.CONVERSATION_ID, conversationId))
                 .user(message)
-                .tools(toolsService)
+                .advisors(a -> a.advisors(MessageChatMemoryAdvisor.builder(chatMemory).build())
+                        .param(ChatMemory.CONVERSATION_ID, conversationId))
+                .tools(creditTools)
+                .toolContext(Map.of("conversationId", conversationId))
                 .call()
                 .content();
-        return Map.of("conversationId", conversationId, "content", chatResponse);
+
+        return etatChatService.construire(conversationId, content, avant);       // après le LLM
     }
 }

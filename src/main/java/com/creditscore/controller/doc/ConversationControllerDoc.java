@@ -1,5 +1,6 @@
 package com.creditscore.controller.doc;
 
+import com.creditscore.controller.EtatChat;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -28,7 +29,7 @@ public interface ConversationControllerDoc {
                     )
             }
     )
-    Map<String, String> start();
+    EtatChat start();
 
     @Operation(
             summary = "Send a message in an existing conversation",
@@ -44,7 +45,7 @@ public interface ConversationControllerDoc {
                     @ApiResponse(responseCode = "404", description = "Conversation not found")
             }
     )
-    Map<String, String> chat(
+    EtatChat chat(
             @Parameter(description = "UUID of the conversation returned by /conversations/start", required = true)
             @PathVariable String conversationId,
             @RequestBody(

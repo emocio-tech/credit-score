@@ -19,6 +19,11 @@ import java.util.UUID;
 @RequestMapping("/api")
 public class ConversationController implements ConversationControllerDoc {
 
+    private static final String START_CONVERSATION_PROMPT= """
+            Présente-toi en suivant strictement la formule d'ouverture définie dans le prompt système.
+            Ajoute ensuite 1 à 2 phrases engageantes pour inviter le client à parler de son projet de crédit,
+            puis pose une question ouverte pour démarrer la conversation.
+            """;
     private final String systemPrompt;
     private final ChatClient chatClient;
     private final ToolsService toolsService;
@@ -42,7 +47,7 @@ public class ConversationController implements ConversationControllerDoc {
                 .advisors(a -> a
                         .advisors(MessageChatMemoryAdvisor.builder(chatMemory).build())
                         .param(ChatMemory.CONVERSATION_ID, conversationId))
-                .user("Présente-toi et invite le client à démarrer la conversation. Ne pose pas encore de questions.")
+                .user(START_CONVERSATION_PROMPT)
                 .call()
                 .content();
         return Map.of("conversationId", conversationId, "content", greeting);

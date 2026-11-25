@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.*;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api")
@@ -32,9 +33,24 @@ public class ConversationController {
                 .getContentAsString(StandardCharsets.UTF_8);
     }
 
-    @PostMapping(value = "/conversations")
-    public Map<String, String> chat(@RequestBody String message,
-                                    @RequestParam String conversationId) {
+    // Initiate a new conversation — backend sends Marie's opening greeting, no user message needed.
+    @PostMapping(value = "/conversations/start")
+    public Map<String, String> start() {
+        String conversationId = UUID.randomUUID().toString();
+        String greeting = chatClient.prompt()
+                .system(systemPrompt)
+                .advisors(a -> a
+                        .advisors(MessageChatMemoryAdvisor.builder(chatMemory).build())
+                        .param(ChatMemory.CONVERSATION_ID, conversationId))
+                .user("Présente-toi et invite le client à démarrer la conversation. Ne pose pas encore de questions.")
+                .call()
+                .content();
+        return Map.of("conversationId", conversationId, "content", greeting);
+    }
+
+    @PostMapping(value = "/conversations/{conversationId}/messages")
+    public Map<String, String> chat(@PathVariable String conversationId,
+                                    @RequestBody String message) {
         String chatResponse = chatClient.prompt()
                 .system(systemPrompt)
                 .advisors(a -> a
@@ -44,6 +60,6 @@ public class ConversationController {
                 .tools(toolsService)
                 .call()
                 .content();
-        return Map.of("content", chatResponse);
+        return Map.of("conversationId", conversationId, "content", chatResponse);
     }
 }

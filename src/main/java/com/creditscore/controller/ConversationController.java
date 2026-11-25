@@ -1,5 +1,6 @@
 package com.creditscore.controller;
 
+import com.creditscore.controller.doc.ConversationControllerDoc;
 import com.creditscore.service.tools.ToolsService;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
@@ -7,7 +8,6 @@ import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.memory.InMemoryChatMemoryRepository;
 import org.springframework.ai.chat.memory.MessageWindowChatMemory;
 import org.springframework.core.io.ClassPathResource;
-import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
 
 import java.io.IOException;
@@ -17,7 +17,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api")
-public class ConversationController {
+public class ConversationController implements ConversationControllerDoc {
 
     private final String systemPrompt;
     private final ChatClient chatClient;

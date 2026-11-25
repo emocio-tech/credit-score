@@ -74,3 +74,10 @@ The endpoint returns JSON:
 | Method | Path | Content-Type | Query param | Body |
 |--------|------|-------------|-------------|------|
 | `POST` | `/api/conversations` | `text/plain` | `conversationId` *(required)* | Plain-text message |
+
+### Swagger UI
+
+Once the application is running, the interactive API documentation is available at:
+
+- **Swagger UI:** http://localhost:8080/swagger-ui.html
+- **OpenAPI spec (JSON):** http://localhost:8080/v3/api-docs

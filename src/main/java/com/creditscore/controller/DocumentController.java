@@ -1,14 +1,18 @@
 package com.creditscore.controller;
 
 import com.creditscore.controller.doc.DocumentControllerDoc;
+import com.creditscore.chat.TypeCredit;
+import com.creditscore.model.PieceJointe;
 import com.creditscore.service.DocumentService;
 import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -26,6 +30,33 @@ public class DocumentController implements DocumentControllerDoc {
 
     public DocumentController(DocumentService documentService) {
         this.documentService = documentService;
+    }
+
+    private static final List<PieceJointe> PIECES_AUTO = List.of(
+            new PieceJointe("identite", "Pièce d'identité", 1, true),
+            new PieceJointe("domicile", "Justificatif de domicile", 1, true),
+            new PieceJointe("revenus_salarie", "Bulletins de salaire des 3 derniers mois", 3, true),
+            new PieceJointe("imposition", "Dernier avis d'imposition", 1, true),
+            new PieceJointe("releves", "Relevés de compte des 3 derniers mois", 3, true),
+            new PieceJointe("rib", "RIB", 1, true),
+            new PieceJointe("achat_vehicule", "Bon de commande, devis ou facture du véhicule", 1, true),
+            new PieceJointe("carte_grise", "Carte grise", 1, false)
+    );
+
+    private static final List<PieceJointe> PIECES_IMMOBILIER = List.of(
+            new PieceJointe("identite", "Pièce d'identité", 1, true),
+            new PieceJointe("revenus_salarie", "Bulletins de salaire des 3 derniers mois", 3, true),
+            new PieceJointe("imposition", "Dernier avis d'imposition", 1, true),
+            new PieceJointe("releves", "Relevés de compte des 3 derniers mois", 3, true),
+            new PieceJointe("apport", "Justificatif d'apport", 1, true),
+            new PieceJointe("compromis_vente", "Compromis de vente", 1, false)
+    );
+
+    @GetMapping("/documents/init")
+    public Map<String, List<PieceJointe>> init() {
+        return Map.of(
+                TypeCredit.AUTO.name().toLowerCase(), PIECES_AUTO,
+                TypeCredit.IMMOBILIER.name().toLowerCase(), PIECES_IMMOBILIER);
     }
 
     @PostMapping(value = "/documents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

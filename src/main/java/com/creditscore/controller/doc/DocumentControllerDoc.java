@@ -8,6 +8,9 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.creditscore.model.PieceJointe;
+
+import java.util.List;
 import java.util.Map;
 
 @Tag(name = "Documents", description = "OCR document processing — extracts text from images and PDFs")
@@ -34,4 +37,11 @@ public interface DocumentControllerDoc {
             }
     )
     Map<String, String> extractText(MultipartFile file);
+
+    @Operation(
+            summary = "List expected supporting documents",
+            description = "Returns the expected supporting documents (pièces jointes) for the auto and immobilier credit types.",
+            responses = @ApiResponse(responseCode = "200", description = "Documents per credit type")
+    )
+    Map<String, List<PieceJointe>> init();
 }

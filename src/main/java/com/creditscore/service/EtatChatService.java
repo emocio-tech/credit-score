@@ -1,9 +1,8 @@
 package com.creditscore.service;
 
 import com.creditscore.controller.EtatChat;
-import com.creditscore.service.tools.calcul.CalculsCredit;
-import com.creditscore.service.tools.dossier.DossierCredit;
-import com.creditscore.service.tools.dossier.DossierService;
+import com.creditscore.chat.calcul.CalculsCredit;
+import com.creditscore.chat.DossierCredit;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -16,6 +15,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.regex.Pattern;
+
+
 
 /**
  * Construit la réponse du chat. Le message affiché est écrit par le CODE dès que le dossier a changé
@@ -33,7 +34,7 @@ public class EtatChatService {
 
     static final String FIN = "Merci, j'ai toutes les informations pour votre projet. "
             + "Vous pouvez maintenant passer à l'étape des pièces justificatives.";
-    static final String NON_ENREGISTRE = "Je n'ai pas pu enregistrer votre réponse. ";
+    static final String NON_COMPRIS = "Je n'ai pas bien compris votre réponse. ";
 
     /** Le LLM prétend avoir enregistré ou terminé alors que rien n'a changé. */
     private static final Pattern FAUSSE_CONFIRMATION = Pattern.compile("(?i)(noté|enregistr|toutes les informations)");
@@ -74,7 +75,7 @@ public class EtatChatService {
         if (!champsAjoutes.isEmpty()) {
             content = confirmation(champsAjoutes, apres, d) + suite;                     // écrit par le code
         } else if (refus != null) {
-            content = "Je n'ai pas pu enregistrer cette valeur : " + refus + ". " + suite; // écrit par le code
+            content = "Je n'ai pas pu enregistrer cette information : " + refus + ". " + suite; // écrit par le code
         } else {
             content = texteControle(texteLlm, suite);                                     // texte du LLM, contrôlé
         }
@@ -83,7 +84,7 @@ public class EtatChatService {
         dossier.put("frais_notaire_estimes", calculs.fraisNotaireEstimes(d).orElse(null));
         dossier.put("besoin_financement", calculs.besoinFinancement(d).orElse(null));
 
-        return new EtatChat(conversationId, content, champsAjoutes, dossier,
+        return new EtatChat(conversationId, content, champsAjoutes, dossiers.boutons(conversationId, prochain), dossier,
                 dossiers.completude(conversationId), termine);
     }
 
@@ -110,7 +111,7 @@ public class EtatChatService {
         return switch (champ) {
             case "type_credit" -> "crédit " + valeur;
             case "prix_bien" -> "prix du bien " + euros(valeur);
-            case "apport" -> "apport " + euros(valeur);
+            case "apport" -> ((Number) valeur).doubleValue() == 0 ? "pas d'apport" : "apport " + euros(valeur);
             case "bien_neuf" -> Boolean.TRUE.equals(valeur) ? "bien neuf" : "bien ancien";
             case "montant_vehicule" -> "prix du véhicule " + euros(valeur);
             case "vehicule_occasion" -> Boolean.TRUE.equals(valeur) ? "véhicule d'occasion" : "véhicule neuf";
@@ -139,9 +140,9 @@ public class EtatChatService {
 
     private static String texteControle(String texteLlm, String suite) {
         String t = texteLlm == null ? "" : texteLlm.replaceAll("[*#]", "").strip();
-        if (t.isEmpty()) return NON_ENREGISTRE + suite;
+        if (t.isEmpty()) return NON_COMPRIS + suite;
         if (INTERDIT.matcher(t).find()) return REPLI_INTERDIT + suite;
-        if (FAUSSE_CONFIRMATION.matcher(t).find()) return NON_ENREGISTRE + suite;   // « Noté » sans enregistrement
+        if (FAUSSE_CONFIRMATION.matcher(t).find()) return NON_COMPRIS + suite;   // « Noté » sans enregistrement
         return t.contains("?") ? t : t + " " + suite;                               // toujours finir sur la question
     }
 }

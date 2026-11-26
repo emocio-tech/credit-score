@@ -1,9 +1,10 @@
-package com.creditscore.service.tools.tools;
+package com.creditscore.service.tools;
 
-import com.creditscore.service.tools.calcul.CalculsCredit;
-import com.creditscore.service.tools.dossier.DossierCredit;
-import com.creditscore.service.tools.dossier.DossierService;
-import com.creditscore.service.tools.dossier.TypeCredit;
+import com.creditscore.chat.calcul.CalculsCredit;
+import com.creditscore.chat.control.ControleSaisie;
+import com.creditscore.chat.DossierCredit;
+import com.creditscore.service.DossierService;
+import com.creditscore.chat.TypeCredit;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
@@ -42,7 +43,12 @@ public class CreditTools {
     public String choisirTypeCredit(
             @ToolParam(description = "IMMOBILIER ou AUTO") TypeCredit typeCredit,
             ToolContext toolContext) {
-        return executer(toolContext, id -> dossiers.choisirType(id, typeCredit));
+        return executer(toolContext, id -> {
+            if (!ControleSaisie.typeMentionne(message(toolContext), typeCredit)) {
+                throw new IllegalArgumentException("le type de crédit n'est pas précisé dans votre message");
+            }
+            return dossiers.choisirType(id, typeCredit);
+        });
     }
 
     @Tool(description = """
@@ -54,7 +60,16 @@ public class CreditTools {
             @ToolParam(required = false, description = "true si le bien est neuf, false s'il est ancien") Boolean bienNeuf,
             @ToolParam(required = false, description = "Durée de remboursement en mois. 25 ans = 300") Integer dureeMois,
             ToolContext toolContext) {
-        return executer(toolContext, id -> dossiers.renseignerImmobilier(id, prixBien, apport, bienNeuf, dureeMois));
+        return executer(toolContext, id -> {
+            String msg = message(toolContext);
+            exigerTypeMentionne(id, msg, TypeCredit.IMMOBILIER);
+            Double prix = ControleSaisie.montantMentionne(msg, prixBien) ? prixBien : null;
+            Double app = ControleSaisie.montantMentionne(msg, apport) ? apport : null;
+            Boolean neuf = ControleSaisie.neufMentionne(msg, bienNeuf) ? bienNeuf : null;
+            Integer duree = ControleSaisie.dureeMentionnee(msg, dureeMois) ? dureeMois : null;
+            exigerAuMoinsUne(prix, app, neuf, duree);
+            return dossiers.renseignerImmobilier(id, prix, app, neuf, duree);
+        });
     }
 
     @Tool(description = """
@@ -65,7 +80,15 @@ public class CreditTools {
             @ToolParam(required = false, description = "true si le véhicule est d'occasion, false s'il est neuf") Boolean vehiculeOccasion,
             @ToolParam(required = false, description = "Durée de remboursement en mois. 4 ans = 48") Integer dureeMois,
             ToolContext toolContext) {
-        return executer(toolContext, id -> dossiers.renseignerAuto(id, montantVehicule, vehiculeOccasion, dureeMois));
+        return executer(toolContext, id -> {
+            String msg = message(toolContext);
+            exigerTypeMentionne(id, msg, TypeCredit.AUTO);
+            Double montant = ControleSaisie.montantMentionne(msg, montantVehicule) ? montantVehicule : null;
+            Boolean occasion = ControleSaisie.occasionMentionnee(msg, vehiculeOccasion) ? vehiculeOccasion : null;
+            Integer duree = ControleSaisie.dureeMentionnee(msg, dureeMois) ? dureeMois : null;
+            exigerAuMoinsUne(montant, occasion, duree);
+            return dossiers.renseignerAuto(id, montant, occasion, duree);
+        });
     }
 
     @Tool(description = """
@@ -76,7 +99,14 @@ public class CreditTools {
             @ToolParam(required = false, description = "Revenus nets mensuels du foyer en euros") Double revenusNetsMensuels,
             @ToolParam(required = false, description = "Total des mensualités de crédits en cours en euros. 0 si aucun crédit") Double creditsEnCoursMensuels,
             ToolContext toolContext) {
-        return executer(toolContext, id -> dossiers.renseignerEmprunteurs(id, nbEmprunteurs, revenusNetsMensuels, creditsEnCoursMensuels));
+        return executer(toolContext, id -> {
+            String msg = message(toolContext);
+            Integer nb = ControleSaisie.nbEmprunteursMentionne(msg, nbEmprunteurs) ? nbEmprunteurs : null;
+            Double revenus = ControleSaisie.montantMentionne(msg, revenusNetsMensuels) ? revenusNetsMensuels : null;
+            Double credits = ControleSaisie.montantMentionne(msg, creditsEnCoursMensuels) ? creditsEnCoursMensuels : null;
+            exigerAuMoinsUne(nb, revenus, credits);
+            return dossiers.renseignerEmprunteurs(id, nb, revenus, credits);
+        });
     }
 
     // ---------- Mécanique commune aux tools ----------
@@ -103,6 +133,29 @@ public class CreditTools {
             dossiers.noterRefus(conversationId, e.getMessage());   // la réponse affichée sera écrite par le code
             return "valeur refusée : " + e.getMessage() + ". Explique-le simplement et repose la question.";
         }
+    }
+
+    /**
+     * Message de l'utilisateur transmis par le contrôleur via .toolContext(..., "messageUtilisateur", ...).
+     * Sert à vérifier que les valeurs proposées par le LLM y figurent vraiment. null = pas de vérification.
+     */
+    private static String message(ToolContext toolContext) {
+        Object m = toolContext == null ? null : toolContext.getContext().get("messageUtilisateur");
+        return m == null ? null : m.toString();
+    }
+
+    /** Le type n'est pas encore choisi : l'outil ne peut le fixer que si l'utilisateur l'a mentionné. */
+    private void exigerTypeMentionne(String conversationId, String message, TypeCredit type) {
+        DossierCredit d = dossiers.trouver(conversationId).orElseThrow();
+        if (d.getTypeCredit() == null && !ControleSaisie.typeMentionne(message, type)) {
+            throw new IllegalArgumentException("le type de crédit n'est pas précisé dans votre message");
+        }
+    }
+
+    /** Les valeurs absentes du message ont été écartées : il doit en rester au moins une. */
+    private static void exigerAuMoinsUne(Object... valeurs) {
+        for (Object v : valeurs) if (v != null) return;
+        throw new IllegalArgumentException("elle ne figure pas clairement dans votre message");
     }
 
     /** conversationId transmis par le contrôleur via .toolContext(...) — jamais fourni par le LLM. */

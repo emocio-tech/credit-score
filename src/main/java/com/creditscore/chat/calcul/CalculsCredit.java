@@ -1,7 +1,7 @@
-package com.creditscore.service.tools.calcul;
+package com.creditscore.chat.calcul;
 
-import com.creditscore.service.tools.dossier.DossierCredit;
-import com.creditscore.service.tools.dossier.TypeCredit;
+import com.creditscore.chat.DossierCredit;
+import com.creditscore.chat.TypeCredit;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;

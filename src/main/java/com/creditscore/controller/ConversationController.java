@@ -2,9 +2,10 @@ package com.creditscore.controller;
 
 import com.creditscore.controller.doc.ConversationControllerDoc;
 import com.creditscore.service.EtatChatService;
+import com.creditscore.service.SaisieDirecteService;
+import com.creditscore.service.DossierService;
+import com.creditscore.service.tools.CreditTools;
 import com.creditscore.service.tools.ToolsService;
-import com.creditscore.service.tools.dossier.DossierService;
-import com.creditscore.service.tools.tools.CreditTools;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.memory.ChatMemory;
@@ -35,19 +36,22 @@ public class ConversationController implements ConversationControllerDoc {
     private final String systemPrompt;
     private final ChatClient chatClient;
     private final ToolsService toolsService;
+
     private  final EtatChatService etatChatService;
     private  final DossierService dossierService;
+    private  final SaisieDirecteService saisieDirecteService;
     private  final CreditTools creditTools;
     private final ChatMemory chatMemory = MessageWindowChatMemory.builder()
             .chatMemoryRepository(new InMemoryChatMemoryRepository())
             .build();
 
-    public ConversationController(ChatClient chatClient, ToolsService toolsService, CreditTools creditTools, EtatChatService etatChatService, DossierService dossierService) throws IOException {
+    public ConversationController(ChatClient chatClient,CreditTools creditTools, ToolsService toolsService, EtatChatService etatChatService, DossierService dossierService, SaisieDirecteService saisieDirecteService) throws IOException {
         this.chatClient = chatClient;
-        this.toolsService = toolsService;
         this.creditTools = creditTools;
         this.etatChatService =  etatChatService;
         this.dossierService = dossierService;
+        this.toolsService = toolsService;
+        this.saisieDirecteService = saisieDirecteService;
         this.systemPrompt = new ClassPathResource("prompt/system-prompt.md")
                 .getContentAsString(StandardCharsets.UTF_8);
     }
@@ -74,6 +78,11 @@ public class ConversationController implements ConversationControllerDoc {
                          @RequestBody String message) {
         Map<String, Object> avant = etatChatService.instantane(conversationId);   // avant le LLM
 
+        // 1. Réponse simple (« neuf », « seul », « 400 000 »…) : enregistrée par le code, sans LLM
+        if (saisieDirecteService.traiter(conversationId, message)) {
+            return etatChatService.construire(conversationId, "", avant);
+        }
+
         String content = chatClient.prompt()
                 .system(systemPrompt)
                 .user(message)
@@ -83,7 +92,6 @@ public class ConversationController implements ConversationControllerDoc {
                 .toolContext(Map.of("conversationId", conversationId))
                 .call()
                 .content();
-
         return etatChatService.construire(conversationId, content, avant);       // après le LLM
     }
 }

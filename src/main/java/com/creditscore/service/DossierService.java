@@ -1,5 +1,7 @@
-package com.creditscore.service.tools.dossier;
+package com.creditscore.service;
 
+import com.creditscore.chat.DossierCredit;
+import com.creditscore.chat.TypeCredit;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -199,6 +201,22 @@ public class DossierService {
             case "credits_en_cours_mensuels" -> "les mensualités de crédits en cours (0 si aucun) — enregistre avec renseignerEmprunteurs, paramètre creditsEnCoursMensuels";
             default -> champ;
         } + ". N'écris jamais « Noté » si tu n'as pas appelé l'outil.";
+    }
+
+    /** Boutons de réponse rapide pour un champ (vide si saisie libre). Le libellé cliqué est envoyé comme message. */
+    public List<String> boutons(String conversationId, String champ) {
+        if (champ == null) return List.of();
+        boolean immo = obtenir(conversationId).getTypeCredit() != TypeCredit.AUTO;
+        return switch (champ) {
+            case "type_credit" -> List.of("Crédit immobilier", "Crédit auto");
+            case "apport" -> List.of("Pas d'apport");
+            case "bien_neuf" -> List.of("Neuf", "Ancien");
+            case "vehicule_occasion" -> List.of("Neuf", "D'occasion");
+            case "duree_mois" -> immo ? List.of("15 ans", "20 ans", "25 ans") : List.of("2 ans", "4 ans", "6 ans");
+            case "nb_emprunteurs" -> List.of("Seul", "À deux");
+            case "credits_en_cours_mensuels" -> List.of("Aucun crédit");
+            default -> List.of();
+        };
     }
 
     /** Question affichée à l'utilisateur pour un champ, écrite par le code (toujours identique). */

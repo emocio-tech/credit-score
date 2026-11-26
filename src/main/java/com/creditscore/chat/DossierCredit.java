@@ -1,6 +1,4 @@
-package com.creditscore.service.tools.dossier;
-
-import com.creditscore.service.tools.dossier.TypeCredit;
+package com.creditscore.chat;
 
 /**
  * Dossier de crédit d'une conversation : uniquement les données déclarées. Champs null = pas encore renseignés.
@@ -38,20 +36,19 @@ public class DossierCredit {
     public Double getRevenusNetsMensuels() { return revenusNetsMensuels; }
     public Double getCreditsEnCoursMensuels() { return creditsEnCoursMensuels; }
 
-    // Mutateurs réservés au DossierService (même package) : il valide avant d'écrire
-    void setTypeCredit(TypeCredit v) { typeCredit = v; }
-    void setPrixBien(Double v) { prixBien = v; }
-    void setApport(Double v) { apport = v; }
-    void setBienNeuf(Boolean v) { bienNeuf = v; }
-    void setMontantVehicule(Double v) { montantVehicule = v; }
-    void setVehiculeOccasion(Boolean v) { vehiculeOccasion = v; }
-    void setDureeMois(Integer v) { dureeMois = v; }
-    void setNbEmprunteurs(Integer v) { nbEmprunteurs = v; }
-    void setRevenusNetsMensuels(Double v) { revenusNetsMensuels = v; }
-    void setCreditsEnCoursMensuels(Double v) { creditsEnCoursMensuels = v; }
+    public void setTypeCredit(TypeCredit v) { typeCredit = v; }
+    public void setPrixBien(Double v) { prixBien = v; }
+    public void setApport(Double v) { apport = v; }
+    public void setBienNeuf(Boolean v) { bienNeuf = v; }
+    public void setMontantVehicule(Double v) { montantVehicule = v; }
+    public void setVehiculeOccasion(Boolean v) { vehiculeOccasion = v; }
+    public void setDureeMois(Integer v) { dureeMois = v; }
+    public void setNbEmprunteurs(Integer v) { nbEmprunteurs = v; }
+    public void setRevenusNetsMensuels(Double v) { revenusNetsMensuels = v; }
+    public void setCreditsEnCoursMensuels(Double v) { creditsEnCoursMensuels = v; }
 
     /** Efface les champs propres à l'autre type quand l'utilisateur change de type de crédit. */
-    void viderChampsSpecifiques() {
+    public void viderChampsSpecifiques() {
         prixBien = null; apport = null; bienNeuf = null;
         montantVehicule = null; vehiculeOccasion = null;
         dureeMois = null; // les durées usuelles diffèrent (immo 15-25 ans, auto 2-7 ans)

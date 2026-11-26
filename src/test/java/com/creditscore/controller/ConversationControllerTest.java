@@ -2,6 +2,7 @@ package com.creditscore.controller;
 
 import com.creditscore.chat.TypeCredit;
 import com.creditscore.chat.calcul.CalculsCredit;
+import com.creditscore.service.DossierPersistenceService;
 import com.creditscore.service.DossierService;
 import com.creditscore.service.EtatChatService;
 import com.creditscore.service.SaisieDirecteService;
@@ -48,7 +49,10 @@ class ConversationControllerTest {
 
         dossiers = new DossierService();
         CalculsCredit calculs = new CalculsCredit();
-        controller = new ConversationController(chatClient, new CreditTools(dossiers, calculs), new ToolsService(),
+        // Le contrôleur passe par CreditTools ; ToolsService appartient au pipeline JPA, qui n'est
+        // pas encore branché ici — son service de persistance est donc simulé.
+        toolsService = new ToolsService(dossiers, mock(DossierPersistenceService.class));
+        controller = new ConversationController(chatClient, new CreditTools(dossiers, calculs), toolsService,
                 new EtatChatService(dossiers, calculs), dossiers, new SaisieDirecteService(dossiers));
     }
 

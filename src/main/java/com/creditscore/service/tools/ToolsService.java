@@ -3,9 +3,9 @@ package com.creditscore.service.tools;
 import com.creditscore.model.Dossier;
 import com.creditscore.model.SousTypeConso;
 import com.creditscore.model.TypeCredit;
-import com.creditscore.service.CreditScoreService;
+import com.creditscore.service.DossierPersistenceService;
 import com.creditscore.service.DossierService;
-import com.creditscore.service.HelloService;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.annotation.Tool;
@@ -24,19 +24,10 @@ public class ToolsService {
      */
     public static final String CLE_CONVERSATION_ID = "conversationId";
 
-    private final HelloService helloService;
-    private final CreditScoreService creditScoreService;
     private final DossierService dossierService;
+    private final DossierPersistenceService dossierPersistenceService;
 
-    @Tool(description = "Says hello to a person by name")
-    public String sayHello(String name) {
-        return this.helloService.sayHello(name);
-    }
 
-    @Tool(description = "Gets the credit score for a given person")
-    public Integer getScore(String name) {
-        return this.creditScoreService.getCreditScore(name);
-    }
 
     /**
      * Unique outil du parcours de demande de crédit — spec 001 § 7.3.
@@ -55,7 +46,7 @@ public class ToolsService {
     @Tool(name = "mettre_a_jour_dossier",
             description = "Enregistre les informations de la demande de crédit données par le client. "
                     + "N'appeler qu'avec les valeurs effectivement fournies par le client, sans rien inventer.")
-    public String mettreAJourDossier(
+    public Dossier mettreAJourDossier(
             @ToolParam(required = false,
                     description = "Type de crédit : immobilier, consommation ou professionnel")
             String type_credit,
@@ -86,13 +77,13 @@ public class ToolsService {
             typeCredit = TypeCredit.depuisCode(type_credit);
             sousTypeConso = SousTypeConso.depuisCode(sous_type_conso);
         } catch (IllegalArgumentException codeInconnu) {
-            return "valeur refusée : " + codeInconnu.getMessage();
+            throw codeInconnu;
         }
 
         Dossier partiel = new Dossier(typeCredit, sousTypeConso, montant_souhaite, prix_bien, apport,
                 null, nb_emprunteurs, revenus_nets_mensuels, credits_en_cours_mensuels, duree_mois);
 
-        return this.dossierService.mettreAJour(dossierId(contexte), partiel).messagePourLlm();
+        return this.dossierPersistenceService.creerOuMettreAJour( partiel);
     }
 
     /**

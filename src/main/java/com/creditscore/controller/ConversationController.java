@@ -1,6 +1,10 @@
 package com.creditscore.controller;
 
 import com.creditscore.controller.doc.ConversationControllerDoc;
+import com.creditscore.service.DossierService;
+import com.creditscore.service.EtatChatService;
+import com.creditscore.service.SaisieDirecteService;
+import com.creditscore.service.tools.CreditTools;
 import com.creditscore.service.tools.ToolsService;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
@@ -84,7 +88,7 @@ public class ConversationController implements ConversationControllerDoc {
                 .user(message)
                 .advisors(a -> a.advisors(MessageChatMemoryAdvisor.builder(chatMemory).build())
                         .param(ChatMemory.CONVERSATION_ID, conversationId))
-                .tools(creditTools)
+                .tools(creditTools,toolsService)
                 .toolContext(Map.of("conversationId", conversationId))
                 .call()
                 .content();

@@ -6,6 +6,7 @@ import com.creditscore.service.DossierPersistenceService;
 import com.creditscore.service.DossierService;
 import com.creditscore.service.EtatChatService;
 import com.creditscore.service.SaisieDirecteService;
+import com.creditscore.service.TokenUsageService;
 import com.creditscore.service.tools.CreditTools;
 import com.creditscore.service.tools.ToolsService;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,6 +15,10 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.ChatClient.CallResponseSpec;
 import org.springframework.ai.chat.client.ChatClient.ChatClientRequestSpec;
+import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.metadata.ChatResponseMetadata;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.model.Generation;
 
 import java.io.IOException;
 import java.util.Map;
@@ -53,12 +58,28 @@ class ConversationControllerTest {
         // pas encore branché ici — son service de persistance est donc simulé.
         toolsService = new ToolsService(dossiers, mock(DossierPersistenceService.class));
         controller = new ConversationController(chatClient, new CreditTools(dossiers, calculs), toolsService,
-                new EtatChatService(dossiers, calculs), dossiers, new SaisieDirecteService(dossiers));
+                new EtatChatService(dossiers, calculs), dossiers, new SaisieDirecteService(dossiers),
+                mock(TokenUsageService.class));
+    }
+
+    private ChatResponse mockChatResponse(String text) {
+        ChatResponse response = mock(ChatResponse.class);
+        Generation generation = mock(Generation.class);
+        AssistantMessage message = mock(AssistantMessage.class);
+        when(response.getResult()).thenReturn(generation);
+        when(generation.getOutput()).thenReturn(message);
+        when(message.getText()).thenReturn(text);
+        when(response.getMetadata()).thenReturn(mock(ChatResponseMetadata.class));
+        return response;
+    }
+
+    private void whenLlmReturns(String text) {
+        when(callSpec.chatResponse()).thenReturn(mockChatResponse(text));
     }
 
     @Test
     void start_creeLeDossierEtRenvoieLAccueilDuLlm() {
-        when(callSpec.content()).thenReturn("Bonjour, je suis Marie. Quel projet souhaitez-vous financer ?");
+        whenLlmReturns("Bonjour, je suis Marie. Quel projet souhaitez-vous financer ?");
 
         EtatChat etat = controller.start();
 
@@ -73,7 +94,7 @@ class ConversationControllerTest {
 
     @Test
     void start_unIdentifiantParConversation() {
-        when(callSpec.content()).thenReturn("Bonjour ?");
+        whenLlmReturns("Bonjour ?");
 
         assertThat(controller.start().conversationId()).isNotEqualTo(controller.start().conversationId());
     }
@@ -107,7 +128,7 @@ class ConversationControllerTest {
     void chat_questionLibreEnvoyeeAuLlm() {
         String id = "conv-1";
         dossiers.creer(id);
-        when(callSpec.content()).thenReturn("Le taux dépend de votre profil.");
+        whenLlmReturns("Le taux dépend de votre profil.");
 
         EtatChat etat = controller.chat(id, "Quel sera le taux ?");
 
@@ -121,7 +142,7 @@ class ConversationControllerTest {
     void chat_transmetLeConversationIdAuxToolsViaLeToolContext() {
         String id = "conv-42";
         dossiers.creer(id);
-        when(callSpec.content()).thenReturn("Réponse ?");
+        whenLlmReturns("Réponse ?");
 
         controller.chat(id, "Bonjour");
 
@@ -135,10 +156,10 @@ class ConversationControllerTest {
     void chat_enregistrementParUnToolPendantLAppelLlm() {
         String id = "conv-1";
         dossiers.creer(id);
-        // Simule le LLM qui appelle l'outil pendant call().content()
-        when(callSpec.content()).thenAnswer(inv -> {
+        // Simule le LLM qui appelle l'outil pendant call().chatResponse()
+        when(callSpec.chatResponse()).thenAnswer(inv -> {
             dossiers.choisirType(id, TypeCredit.AUTO);
-            return "Noté !";   // texte ignoré : le message vient du code
+            return mockChatResponse("Noté !");   // texte ignoré : le message vient du code
         });
 
         EtatChat etat = controller.chat(id, "Je voudrais financer une voiture, pouvez-vous m'aider");
@@ -151,7 +172,7 @@ class ConversationControllerTest {
     void chat_llmSystemPromptEstEnvoye() {
         String id = "conv-1";
         dossiers.creer(id);
-        when(callSpec.content()).thenReturn("Oui ?");
+        whenLlmReturns("Oui ?");
 
         controller.chat(id, "Bonjour");
 

@@ -1,10 +1,6 @@
 package com.creditscore.controller;
 
 import com.creditscore.controller.doc.ConversationControllerDoc;
-import com.creditscore.service.EtatChatService;
-import com.creditscore.service.SaisieDirecteService;
-import com.creditscore.service.DossierService;
-import com.creditscore.service.tools.CreditTools;
 import com.creditscore.service.tools.ToolsService;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;

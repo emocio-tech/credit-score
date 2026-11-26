@@ -19,6 +19,9 @@
 
     <properties>
         <java.version>17</java.version>
+        <!-- Surcharge de la version geree par Spring Boot (1.18.34) : le JDK installe
+             est un 27, que seules les versions recentes de Lombok savent traiter. -->
+        <lombok.version>1.18.48</lombok.version>
         <spring-ai.version>1.0.0</spring-ai.version>
     </properties>
 
@@ -54,6 +57,28 @@
 
         <dependency>
             <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jpa</artifactId>
+        </dependency>
+
+        <!-- Base embarquée auto-configurée par Spring Boot, sans fichier de configuration.
+             « Mémoire en v0 » (spec 001 § 3) : le schéma est recréé à chaque démarrage. -->
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!-- Version pilotee par spring-boot-starter-parent (1.18.34).
+             optional : Lombok ne sert qu'a la compilation, il ne doit pas fuir
+             dans les dependances des projets consommateurs ni dans le jar execute. -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <optional>true</optional>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
@@ -61,6 +86,22 @@
 
     <build>
         <plugins>
+            <!-- Depuis le JDK 23, javac ne cherche plus les processeurs d'annotations sur le
+                 classpath : sans ce chemin explicite, Lombok ne genere rien, en silence. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                            <version>${lombok.version}</version>
+                        </path>
+                    </annotationProcessorPaths>
+                </configuration>
+            </plugin>
+
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>

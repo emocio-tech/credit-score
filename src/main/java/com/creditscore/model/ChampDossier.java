@@ -56,6 +56,7 @@ public enum ChampDossier {
     private final Function<Dossier, Object> lecteur;
     private final BigDecimal minimum;
     private final BigDecimal maximum;
+
     private final boolean calcule;
 
     ChampDossier(String code, String libelle, Function<Dossier, Object> lecteur) {

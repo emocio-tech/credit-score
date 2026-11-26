@@ -24,8 +24,7 @@ import java.util.function.Function;
  * <p>Ajouter un champ au dossier = ajouter une constante ici et le placer dans le ou les
  * parcours concernés ; aucun autre calcul n'est à reprendre.</p>
  */
-public enum ChampDossier {
-
+public enum ChampDossier implements CodeEnum {
 
     TYPE_CREDIT("type_credit", "Type de crédit", Dossier::getTypeCredit),
     SOUS_TYPE_CONSO("sous_type_conso", "Crédit choisi", Dossier::getSousTypeConso),
@@ -56,7 +55,6 @@ public enum ChampDossier {
     private final Function<Dossier, Object> lecteur;
     private final BigDecimal minimum;
     private final BigDecimal maximum;
-
     private final boolean calcule;
 
     ChampDossier(String code, String libelle, Function<Dossier, Object> lecteur) {
@@ -81,6 +79,7 @@ public enum ChampDossier {
     // ---------------------------------------------------------------- métadonnées
 
     /** Code {@code snake_case} du champ, tel qu'il circule en JSON (spec 001 § 4.5). */
+    @Override
     @JsonValue
     public String code() {
         return code;
@@ -108,16 +107,7 @@ public enum ChampDossier {
 
     @JsonCreator
     public static ChampDossier depuisCode(String code) {
-        if (code == null || code.isBlank()) {
-            return null;
-        }
-        String recherche = code.trim().toLowerCase();
-        for (ChampDossier champ : values()) {
-            if (champ.code.equals(recherche)) {
-                return champ;
-            }
-        }
-        throw new IllegalArgumentException("champ de dossier inconnu : " + code);
+        return CodeEnum.depuisCode(values(), code, "champ de dossier inconnu");
     }
 
     // ---------------------------------------------------------------- lecture d'un dossier

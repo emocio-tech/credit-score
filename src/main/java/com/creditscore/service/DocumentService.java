@@ -8,9 +8,9 @@ import org.apache.pdfbox.rendering.PDFRenderer;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.content.Media;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
-import org.springframework.core.io.ByteArrayResource;
 import org.springframework.util.MimeType;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -27,14 +27,16 @@ public class DocumentService {
 
     private static final Logger log = LogManager.getLogger(DocumentService.class);
 
+    private static final MimeType IMAGE_PNG = MimeType.valueOf(MediaType.IMAGE_PNG_VALUE);
+
     private static final String OCR_PROMPT = """
-                Extract all fields and values from this document image.
-                Return the result as YAML only — no markdown fences, no commentary.
-                Use snake_case keys. Example format:
-                last_name: Dupont
-                first_name: Jean
-                date_of_birth: 1985-03-22
-                """;
+            Extract all fields and values from this document image.
+            Return the result as YAML only — no markdown fences, no commentary.
+            Use snake_case keys. Example format:
+            last_name: Dupont
+            first_name: Jean
+            date_of_birth: 1985-03-22
+            """;
 
     private final ChatClient chatClient;
 
@@ -53,7 +55,6 @@ public class DocumentService {
 
             log.info("OCR result for [{}]:\n{}", file.getOriginalFilename(), text);
             return text;
-
         } catch (IOException e) {
             log.error("OCR processing failed for file: {}", file.getOriginalFilename(), e);
             throw new RuntimeException("OCR processing failed: " + e.getMessage(), e);
@@ -76,8 +77,9 @@ public class DocumentService {
             for (int page = 0; page < document.getNumberOfPages(); page++) {
                 BufferedImage image = renderer.renderImageWithDPI(page, 300);
                 byte[] pngBytes = toPngBytes(image);
-                String pageText = callVisionModel(pngBytes, MimeType.valueOf("image/png"));
-                log.debug("Page {}/{} extracted {} characters", page + 1, document.getNumberOfPages(), pageText.length());
+                String pageText = callVisionModel(pngBytes, IMAGE_PNG);
+                log.debug("Page {}/{} extracted {} characters",
+                        page + 1, document.getNumberOfPages(), pageText.length());
                 pageTexts.add(pageText);
             }
         }

@@ -22,9 +22,12 @@ public class CalculsCredit {
     /** Taux forfaitaires des frais de notaire (à valider avec le courtier ; à externaliser en configuration). */
     public static final BigDecimal TAUX_NOTAIRE_ANCIEN = new BigDecimal("0.08");
     public static final BigDecimal TAUX_NOTAIRE_NEUF = new BigDecimal("0.025");
+
     /** R3 — Frais de notaire estimés : prix × 8 % (ancien) ou × 2,5 % (neuf). Ancien par défaut si inconnu. */
     public Optional<BigDecimal> fraisNotaireEstimes(DossierCredit d) {
-        if (d.getTypeCredit() != TypeCredit.IMMOBILIER || d.getPrixBien() == null) return Optional.empty();
+        if (d.getTypeCredit() != TypeCredit.IMMOBILIER || d.getPrixBien() == null) {
+            return Optional.empty();
+        }
         BigDecimal taux = Boolean.TRUE.equals(d.getBienNeuf()) ? TAUX_NOTAIRE_NEUF : TAUX_NOTAIRE_ANCIEN;
         return Optional.of(euros(bd(d.getPrixBien()).multiply(taux)));
     }
@@ -34,7 +37,9 @@ public class CalculsCredit {
         if (d.getTypeCredit() == TypeCredit.AUTO) {
             return Optional.ofNullable(d.getMontantVehicule()).map(m -> euros(bd(m)));
         }
-        if (d.getTypeCredit() != TypeCredit.IMMOBILIER || d.getPrixBien() == null) return Optional.empty();
+        if (d.getTypeCredit() != TypeCredit.IMMOBILIER || d.getPrixBien() == null) {
+            return Optional.empty();
+        }
         BigDecimal apport = d.getApport() == null ? BigDecimal.ZERO : bd(d.getApport());
         BigDecimal besoin = bd(d.getPrixBien()).add(fraisNotaireEstimes(d).orElseThrow()).subtract(apport);
         return Optional.of(euros(besoin.max(BigDecimal.ZERO)));

@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 
 /**
  * Source de vérité des dossiers : validation, enregistrement, prochaine question.
@@ -46,7 +47,9 @@ public class DossierService {
 
     private DossierCredit obtenir(String conversationId) {
         DossierCredit d = dossiers.get(conversationId);
-        if (d == null) throw new IllegalStateException("Conversation inconnue : " + conversationId);
+        if (d == null) {
+            throw new IllegalStateException("Conversation inconnue : " + conversationId);
+        }
         return d;
     }
 
@@ -63,11 +66,17 @@ public class DossierService {
 
     /** Ouvre le dossier ou change son type. Renvoie la liste des champs modifiés. */
     public List<String> choisirType(String conversationId, TypeCredit type) {
-        if (type == null) throw new IllegalArgumentException("type de crédit manquant (IMMOBILIER ou AUTO)");
+        if (type == null) {
+            throw new IllegalArgumentException("type de crédit manquant (IMMOBILIER ou AUTO)");
+        }
         DossierCredit d = obtenir(conversationId);
         synchronized (d) {
-            if (d.getTypeCredit() == type) return List.of();
-            if (d.getTypeCredit() != null) d.viderChampsSpecifiques();
+            if (d.getTypeCredit() == type) {
+                return List.of();
+            }
+            if (d.getTypeCredit() != null) {
+                d.viderChampsSpecifiques();
+            }
             d.setTypeCredit(type);
             return List.of("type_credit");
         }
@@ -83,14 +92,19 @@ public class DossierService {
             positif("apport", apport);
             entre("duree_mois", dureeMois, 60, 300);
             double prix = prixBien != null ? prixBien : (d.getPrixBien() != null ? d.getPrixBien() : Double.MAX_VALUE);
-            if (apport != null && apport > prix) throw new IllegalArgumentException("l'apport ne peut pas dépasser le prix du bien");
+            if (apport != null && apport > prix) {
+                throw new IllegalArgumentException("l'apport ne peut pas dépasser le prix du bien");
+            }
 
             List<String> changes = new ArrayList<>();
-            if (typeFixe) { d.setTypeCredit(TypeCredit.IMMOBILIER); changes.add("type_credit"); }
-            if (change(prixBien, d.getPrixBien())) { d.setPrixBien(prixBien); changes.add("prix_bien"); }
-            if (change(apport, d.getApport())) { d.setApport(apport); changes.add("apport"); }
-            if (change(bienNeuf, d.getBienNeuf())) { d.setBienNeuf(bienNeuf); changes.add("bien_neuf"); }
-            if (change(dureeMois, d.getDureeMois())) { d.setDureeMois(dureeMois); changes.add("duree_mois"); }
+            if (typeFixe) {
+                d.setTypeCredit(TypeCredit.IMMOBILIER);
+                changes.add("type_credit");
+            }
+            maj(changes, "prix_bien", prixBien, d.getPrixBien(), d::setPrixBien);
+            maj(changes, "apport", apport, d.getApport(), d::setApport);
+            maj(changes, "bien_neuf", bienNeuf, d.getBienNeuf(), d::setBienNeuf);
+            maj(changes, "duree_mois", dureeMois, d.getDureeMois(), d::setDureeMois);
             return changes;
         }
     }
@@ -101,15 +115,23 @@ public class DossierService {
         synchronized (d) {
             boolean typeFixe = assurerType(d, TypeCredit.AUTO);
             positif("montant_vehicule", montantVehicule);
-            if (montantVehicule != null && montantVehicule < 200) throw new IllegalArgumentException("le prix du véhicule doit être d'au moins 200 €");
-            if (montantVehicule != null && montantVehicule > 75_000) throw new IllegalArgumentException("au-delà de 75 000 €, ce n'est plus un crédit à la consommation : à voir avec le courtier");
+            if (montantVehicule != null && montantVehicule < 200) {
+                throw new IllegalArgumentException("le prix du véhicule doit être d'au moins 200 €");
+            }
+            if (montantVehicule != null && montantVehicule > 75_000) {
+                throw new IllegalArgumentException(
+                        "au-delà de 75 000 €, ce n'est plus un crédit à la consommation : à voir avec le courtier");
+            }
             entre("duree_mois", dureeMois, 6, 96);
 
             List<String> changes = new ArrayList<>();
-            if (typeFixe) { d.setTypeCredit(TypeCredit.AUTO); changes.add("type_credit"); }
-            if (change(montantVehicule, d.getMontantVehicule())) { d.setMontantVehicule(montantVehicule); changes.add("montant_vehicule"); }
-            if (change(vehiculeOccasion, d.getVehiculeOccasion())) { d.setVehiculeOccasion(vehiculeOccasion); changes.add("vehicule_occasion"); }
-            if (change(dureeMois, d.getDureeMois())) { d.setDureeMois(dureeMois); changes.add("duree_mois"); }
+            if (typeFixe) {
+                d.setTypeCredit(TypeCredit.AUTO);
+                changes.add("type_credit");
+            }
+            maj(changes, "montant_vehicule", montantVehicule, d.getMontantVehicule(), d::setMontantVehicule);
+            maj(changes, "vehicule_occasion", vehiculeOccasion, d.getVehiculeOccasion(), d::setVehiculeOccasion);
+            maj(changes, "duree_mois", dureeMois, d.getDureeMois(), d::setDureeMois);
             return changes;
         }
     }
@@ -123,9 +145,11 @@ public class DossierService {
             positif("credits_en_cours_mensuels", creditsEnCoursMensuels);
 
             List<String> changes = new ArrayList<>();
-            if (change(nbEmprunteurs, d.getNbEmprunteurs())) { d.setNbEmprunteurs(nbEmprunteurs); changes.add("nb_emprunteurs"); }
-            if (change(revenusNetsMensuels, d.getRevenusNetsMensuels())) { d.setRevenusNetsMensuels(revenusNetsMensuels); changes.add("revenus_nets_mensuels"); }
-            if (change(creditsEnCoursMensuels, d.getCreditsEnCoursMensuels())) { d.setCreditsEnCoursMensuels(creditsEnCoursMensuels); changes.add("credits_en_cours_mensuels"); }
+            maj(changes, "nb_emprunteurs", nbEmprunteurs, d.getNbEmprunteurs(), d::setNbEmprunteurs);
+            maj(changes, "revenus_nets_mensuels", revenusNetsMensuels,
+                    d.getRevenusNetsMensuels(), d::setRevenusNetsMensuels);
+            maj(changes, "credits_en_cours_mensuels", creditsEnCoursMensuels,
+                    d.getCreditsEnCoursMensuels(), d::setCreditsEnCoursMensuels);
             return changes;
         }
     }
@@ -180,14 +204,18 @@ public class DossierService {
     public String resume(String conversationId) {
         StringBuilder sb = new StringBuilder();
         valeurs(conversationId).forEach((k, val) -> {
-            if (val != null) sb.append(sb.isEmpty() ? "" : ", ").append(k).append('=').append(val);
+            if (val != null) {
+                sb.append(sb.isEmpty() ? "" : ", ").append(k).append('=').append(val);
+            }
         });
         return sb.isEmpty() ? "vide" : sb.toString();
     }
 
     /** Consigne pour le LLM : quoi demander, et avec quel outil enregistrer la réponse. */
     public String consigne(String champ) {
-        if (champ == null) return "AUCUNE : le dossier est complet.";
+        if (champ == null) {
+            return "AUCUNE : le dossier est complet.";
+        }
         return "demande " + switch (champ) {
             case "type_credit" -> "s'il s'agit d'un crédit immobilier ou d'un crédit auto — enregistre avec choisirTypeCredit";
             case "prix_bien" -> "le prix du bien — enregistre avec renseignerCreditImmobilier, paramètre prixBien";
@@ -205,7 +233,9 @@ public class DossierService {
 
     /** Boutons de réponse rapide pour un champ (vide si saisie libre). Le libellé cliqué est envoyé comme message. */
     public List<String> boutons(String conversationId, String champ) {
-        if (champ == null) return List.of();
+        if (champ == null) {
+            return List.of();
+        }
         boolean immo = obtenir(conversationId).getTypeCredit() != TypeCredit.AUTO;
         return switch (champ) {
             case "type_credit" -> List.of("Crédit immobilier", "Crédit auto");
@@ -221,7 +251,9 @@ public class DossierService {
 
     /** Question affichée à l'utilisateur pour un champ, écrite par le code (toujours identique). */
     public String question(String champ) {
-        if (champ == null) return "";
+        if (champ == null) {
+            return "";
+        }
         return switch (champ) {
             case "type_credit" -> "S'agit-il d'un crédit immobilier ou d'un crédit auto ?";
             case "prix_bien" -> "Quel est le prix du bien ?";
@@ -245,16 +277,20 @@ public class DossierService {
      * Ne modifie rien : l'écriture n'a lieu qu'après validation de toutes les valeurs.
      */
     private static boolean assurerType(DossierCredit d, TypeCredit attendu) {
-        if (d.getTypeCredit() == null) return true;
+        if (d.getTypeCredit() == null) {
+            return true;
+        }
         if (d.getTypeCredit() != attendu) {
-            throw new IllegalArgumentException("votre dossier concerne un crédit " + d.getTypeCredit().name().toLowerCase()
-                    + " ; pour changer de projet, précisez-le");
+            throw new IllegalArgumentException("votre dossier concerne un crédit "
+                    + d.getTypeCredit().name().toLowerCase() + " ; pour changer de projet, précisez-le");
         }
         return false;
     }
 
     private static void positif(String champ, Double v) {
-        if (v != null && v < 0) throw new IllegalArgumentException(LIBELLES.getOrDefault(champ, champ) + " ne peut pas être négatif");
+        if (v != null && v < 0) {
+            throw new IllegalArgumentException(LIBELLES.getOrDefault(champ, champ) + " ne peut pas être négatif");
+        }
     }
 
     private static void entre(String champ, Integer v, int min, int max) {
@@ -263,7 +299,11 @@ public class DossierService {
         }
     }
 
-    private static boolean change(Object nouveau, Object actuel) {
-        return nouveau != null && !nouveau.equals(actuel);
+    /** Pose {@code nouveau} via {@code setter} et note le champ, si la valeur est renseignée et différente de l'actuelle. */
+    private static <T> void maj(List<String> changes, String champ, T nouveau, T actuel, Consumer<T> setter) {
+        if (nouveau != null && !nouveau.equals(actuel)) {
+            setter.accept(nouveau);
+            changes.add(champ);
+        }
     }
 }

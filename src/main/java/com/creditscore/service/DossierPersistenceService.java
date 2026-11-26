@@ -1,6 +1,5 @@
 package com.creditscore.service;
 
-import com.creditscore.model.ChampDossier;
 import com.creditscore.model.Dossier;
 import com.creditscore.repository.DossierRepository;
 import org.springframework.beans.factory.annotation.Value;
@@ -30,7 +29,7 @@ public class DossierPersistenceService {
     private final BigDecimal tauxFraisNotaire;
 
     public DossierPersistenceService(DossierRepository depot,
-                          @Value("${creditscore.frais-notaire.taux:0.08}") BigDecimal tauxFraisNotaire) {
+                                     @Value("${creditscore.frais-notaire.taux:0.08}") BigDecimal tauxFraisNotaire) {
         this.depot = depot;
         this.tauxFraisNotaire = tauxFraisNotaire;
     }
@@ -47,8 +46,6 @@ public class DossierPersistenceService {
     public Optional<Dossier> trouver(Long dossierId) {
         return Optional.ofNullable(dossierId).flatMap(depot::findById);
     }
-
-
 
     /**
      * Enregistre un dossier sans savoir s'il existe déjà : c'est l'{@code id} qu'il porte qui
@@ -76,54 +73,19 @@ public class DossierPersistenceService {
     @Transactional
     public Dossier creerOuMettreAJour(Dossier dossier) {
         Dossier cible = trouver(dossier.getId()).orElseGet(Dossier::new);
-        return  fusionnerEtEnregistrer(cible, dossier);
-
-
+        return fusionnerEtEnregistrer(cible, dossier);
     }
 
     /**
-     * Fusionne les valeurs proposées pour un tour de conversation, puis valide et enregistre.
+     * Cœur de la mise à jour : fusion dans la cible → recalcul des frais de notaire → enregistrement.
      *
-     * <p>Même traitement que {@link #creerOuMettreAJour(Dossier)}, mais pour le tool : un refus
-     * n'est pas une exception, c'est une réponse à formuler au client (CA-05).</p>
-     *
-     * <p>Un identifiant inconnu ne fait pas échouer le tour : un dossier neuf est créé. Il reçoit
-     * alors un nouvel identifiant, que la conversation en cours ne connaîtra pas — le tour suivant
-     * repartira donc d'un dossier vide. C'est au contrôleur de refuser une conversation inconnue
-     * avant d'appeler le modèle (CA-13, § 4.7).</p>
-     *
-     * @param dossierId dossier concerné, c'est-à-dire la conversation en cours
-     * @param partiel   valeurs proposées à ce tour, les autres champs à {@code null}
-     * @return le résultat à renvoyer au modèle, avec les champs réellement modifiés
-     */
-
-    /**
-     * Cœur du § 5.2, commun aux deux points d'entrée : fusion dans la cible → recalcul des frais
-     * de notaire → validation de <strong>tous</strong> les champs → enregistrement.
-     *
-     * <p>{@link Dossier#fusionner(Dossier)} travaille sur une nouvelle instance : l'entité stockée
-     * n'est touchée qu'une fois la validation passée, donc à la première valeur hors bornes rien
-     * n'est enregistré.</p>
-     *
-     * <p>Le refus est une valeur de retour et non une exception : au tour de chat il doit devenir
-     * une phrase adressée au client (CA-05), ailleurs une erreur. C'est à l'appelant de trancher.</p>
-     *
-     * @return la raison du refus, en clair, ou {@code null} si le dossier a été enregistré
+     * <p>{@link Dossier#fusionner(Dossier)} travaille sur une nouvelle instance : l'entité cible
+     * n'est modifiée qu'une fois la fusion terminée.</p>
      */
     private Dossier fusionnerEtEnregistrer(Dossier cible, Dossier partiel) {
         Dossier fusionne = cible.fusionner(partiel);
         fusionne.appliquerFraisNotaire(tauxFraisNotaire);
         cible.appliquer(fusionne);
         return depot.save(cible);
-
     }
-
-    /**
-     * Première contrainte violée dans le dossier fusionné, ou {@code null} s'il est valide.
-     * Les bornes sont portées par {@link ChampDossier} : aucune règle n'est dupliquée ici.
-     */
-
-
-
-
 }

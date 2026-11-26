@@ -1,21 +1,19 @@
 package com.creditscore.service.tools;
 
+import com.creditscore.chat.DossierCredit;
+import com.creditscore.chat.TypeCredit;
 import com.creditscore.chat.calcul.CalculsCredit;
 import com.creditscore.chat.control.ControleSaisie;
-import com.creditscore.chat.DossierCredit;
 import com.creditscore.service.DossierService;
-import com.creditscore.chat.TypeCredit;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
 
-import java.math.BigDecimal;
-import java.text.DecimalFormat;
-import java.text.DecimalFormatSymbols;
 import java.util.List;
-import java.util.Locale;
 import java.util.function.Function;
+
+import static com.creditscore.service.FormatFrancais.euros;
 
 /**
  * Tools donnés au LLM pour les crédits immobilier et auto.
@@ -27,6 +25,9 @@ import java.util.function.Function;
  */
 @Component
 public class CreditTools {
+
+    /** Clé du message de l'utilisateur dans le ToolContext (facultative : sans elle, aucune vérification). */
+    private static final String CLE_MESSAGE_UTILISATEUR = "messageUtilisateur";
 
     private final DossierService dossiers;
     private final CalculsCredit calculs;
@@ -45,7 +46,7 @@ public class CreditTools {
             ToolContext toolContext) {
         return executer(toolContext, id -> {
             if (!ControleSaisie.typeMentionne(message(toolContext), typeCredit)) {
-                throw new IllegalArgumentException("le type de crédit n'est pas précisé dans votre message");
+                throw typeNonPrecise();
             }
             return dossiers.choisirType(id, typeCredit);
         });
@@ -140,7 +141,7 @@ public class CreditTools {
      * Sert à vérifier que les valeurs proposées par le LLM y figurent vraiment. null = pas de vérification.
      */
     private static String message(ToolContext toolContext) {
-        Object m = toolContext == null ? null : toolContext.getContext().get("messageUtilisateur");
+        Object m = toolContext == null ? null : toolContext.getContext().get(CLE_MESSAGE_UTILISATEUR);
         return m == null ? null : m.toString();
     }
 
@@ -148,27 +149,30 @@ public class CreditTools {
     private void exigerTypeMentionne(String conversationId, String message, TypeCredit type) {
         DossierCredit d = dossiers.trouver(conversationId).orElseThrow();
         if (d.getTypeCredit() == null && !ControleSaisie.typeMentionne(message, type)) {
-            throw new IllegalArgumentException("le type de crédit n'est pas précisé dans votre message");
+            throw typeNonPrecise();
         }
+    }
+
+    private static IllegalArgumentException typeNonPrecise() {
+        return new IllegalArgumentException("le type de crédit n'est pas précisé dans votre message");
     }
 
     /** Les valeurs absentes du message ont été écartées : il doit en rester au moins une. */
     private static void exigerAuMoinsUne(Object... valeurs) {
-        for (Object v : valeurs) if (v != null) return;
+        for (Object v : valeurs) {
+            if (v != null) {
+                return;
+            }
+        }
         throw new IllegalArgumentException("elle ne figure pas clairement dans votre message");
     }
 
     /** conversationId transmis par le contrôleur via .toolContext(...) — jamais fourni par le LLM. */
     private static String conversationId(ToolContext toolContext) {
-        Object id = toolContext == null ? null : toolContext.getContext().get("conversationId");
-        if (id == null) throw new IllegalStateException("conversationId absent du ToolContext");
+        Object id = toolContext == null ? null : toolContext.getContext().get(ToolsService.CLE_CONVERSATION_ID);
+        if (id == null) {
+            throw new IllegalStateException("conversationId absent du ToolContext");
+        }
         return id.toString();
-    }
-
-    /** Format français : 262 400 € (espaces simples, sans décimales). */
-    private static String euros(BigDecimal montant) {
-        DecimalFormatSymbols symboles = new DecimalFormatSymbols(Locale.FRANCE);
-        symboles.setGroupingSeparator(' ');
-        return new DecimalFormat("#,##0", symboles).format(montant) + " €";
     }
 }

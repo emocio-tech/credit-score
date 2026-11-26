@@ -9,7 +9,7 @@ import com.fasterxml.jackson.annotation.JsonValue;
  * <p>Le libellé est celui affiché dans le panneau « Votre dossier » du design
  * {@code Emocio-Chat.dc.html} (ligne « Type de crédit » → « Immobilier »).</p>
  */
-public enum TypeCredit {
+public enum TypeCredit implements CodeEnum {
 
     IMMOBILIER("immobilier", "Immobilier"),
     CONSOMMATION("consommation", "Consommation"),
@@ -24,6 +24,7 @@ public enum TypeCredit {
     }
 
     /** Code transporté en JSON et dans les arguments du LLM. */
+    @Override
     @JsonValue
     public String code() {
         return code;
@@ -36,15 +37,6 @@ public enum TypeCredit {
 
     @JsonCreator
     public static TypeCredit depuisCode(String code) {
-        if (code == null || code.isBlank()) {
-            return null;
-        }
-        String recherche = code.trim().toLowerCase();
-        for (TypeCredit type : values()) {
-            if (type.code.equals(recherche)) {
-                return type;
-            }
-        }
-        throw new IllegalArgumentException("type_credit inconnu : " + code);
+        return CodeEnum.depuisCode(values(), code, "type_credit inconnu");
     }
 }

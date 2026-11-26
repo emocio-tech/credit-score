@@ -45,7 +45,6 @@ import java.util.StringJoiner;
 @Table(name = "dossier")
 @Getter
 @Setter
-
 public class Dossier {
 
     /**
@@ -59,7 +58,6 @@ public class Dossier {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Setter(AccessLevel.NONE)
     private Long id;
-
 
     /**
      * Taux de frais de notaire par défaut, appliqué au prix du bien.

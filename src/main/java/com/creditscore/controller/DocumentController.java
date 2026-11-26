@@ -1,7 +1,7 @@
 package com.creditscore.controller;
 
-import com.creditscore.controller.doc.DocumentControllerDoc;
 import com.creditscore.chat.TypeCredit;
+import com.creditscore.controller.doc.DocumentControllerDoc;
 import com.creditscore.model.PieceJointe;
 import com.creditscore.service.DocumentService;
 import org.springframework.http.MediaType;
@@ -26,31 +26,39 @@ public class DocumentController implements DocumentControllerDoc {
             MediaType.APPLICATION_PDF_VALUE
     );
 
-    private final DocumentService documentService;
-
-    public DocumentController(DocumentService documentService) {
-        this.documentService = documentService;
-    }
+    // Pièces communes aux deux types de crédit
+    private static final PieceJointe IDENTITE = new PieceJointe("identite", "Pièce d'identité", 1, true);
+    private static final PieceJointe REVENUS_SALARIE =
+            new PieceJointe("revenus_salarie", "Bulletins de salaire des 3 derniers mois", 3, true);
+    private static final PieceJointe IMPOSITION = new PieceJointe("imposition", "Dernier avis d'imposition", 1, true);
+    private static final PieceJointe RELEVES =
+            new PieceJointe("releves", "Relevés de compte des 3 derniers mois", 3, true);
 
     private static final List<PieceJointe> PIECES_AUTO = List.of(
-            new PieceJointe("identite", "Pièce d'identité", 1, true),
+            IDENTITE,
             new PieceJointe("domicile", "Justificatif de domicile", 1, true),
-            new PieceJointe("revenus_salarie", "Bulletins de salaire des 3 derniers mois", 3, true),
-            new PieceJointe("imposition", "Dernier avis d'imposition", 1, true),
-            new PieceJointe("releves", "Relevés de compte des 3 derniers mois", 3, true),
+            REVENUS_SALARIE,
+            IMPOSITION,
+            RELEVES,
             new PieceJointe("rib", "RIB", 1, true),
             new PieceJointe("achat_vehicule", "Bon de commande, devis ou facture du véhicule", 1, true),
             new PieceJointe("carte_grise", "Carte grise", 1, false)
     );
 
     private static final List<PieceJointe> PIECES_IMMOBILIER = List.of(
-            new PieceJointe("identite", "Pièce d'identité", 1, true),
-            new PieceJointe("revenus_salarie", "Bulletins de salaire des 3 derniers mois", 3, true),
-            new PieceJointe("imposition", "Dernier avis d'imposition", 1, true),
-            new PieceJointe("releves", "Relevés de compte des 3 derniers mois", 3, true),
+            IDENTITE,
+            REVENUS_SALARIE,
+            IMPOSITION,
+            RELEVES,
             new PieceJointe("apport", "Justificatif d'apport", 1, true),
             new PieceJointe("compromis_vente", "Compromis de vente", 1, false)
     );
+
+    private final DocumentService documentService;
+
+    public DocumentController(DocumentService documentService) {
+        this.documentService = documentService;
+    }
 
     @GetMapping("/documents/init")
     public Map<String, List<PieceJointe>> init() {

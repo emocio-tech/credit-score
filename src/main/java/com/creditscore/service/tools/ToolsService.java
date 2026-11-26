@@ -4,8 +4,6 @@ import com.creditscore.model.Dossier;
 import com.creditscore.model.SousTypeConso;
 import com.creditscore.model.TypeCredit;
 import com.creditscore.service.DossierPersistenceService;
-import com.creditscore.service.DossierService;
-
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.annotation.Tool;
@@ -24,10 +22,7 @@ public class ToolsService {
      */
     public static final String CLE_CONVERSATION_ID = "conversationId";
 
-    private final DossierService dossierService;
     private final DossierPersistenceService dossierPersistenceService;
-
-
 
     /**
      * Unique outil du parcours de demande de crédit — spec 001 § 7.3.
@@ -71,42 +66,13 @@ public class ToolsService {
             Integer duree_mois,
             ToolContext contexte) {
 
-        TypeCredit typeCredit;
-        SousTypeConso sousTypeConso;
-        try {
-            typeCredit = TypeCredit.depuisCode(type_credit);
-            sousTypeConso = SousTypeConso.depuisCode(sous_type_conso);
-        } catch (IllegalArgumentException codeInconnu) {
-            throw codeInconnu;
-        }
+        TypeCredit typeCredit = TypeCredit.depuisCode(type_credit);
+        SousTypeConso sousTypeConso = SousTypeConso.depuisCode(sous_type_conso);
 
         Dossier partiel = new Dossier(typeCredit, sousTypeConso, montant_souhaite, prix_bien, apport,
                 null, nb_emprunteurs, revenus_nets_mensuels, credits_en_cours_mensuels, duree_mois);
 
-        return this.dossierPersistenceService.creerOuMettreAJour( partiel);
-    }
-
-    /**
-     * Dossier visé par ce tour : le {@code conversationId} porté par le contexte d'outil, posé par
-     * le contrôleur à chaque tour, qui est l'id du dossier (spec 001 § 4).
-     *
-     * <p>Il ne vient jamais du modèle : celui-ci ne peut donc pas écrire dans le dossier d'une autre
-     * conversation (CA-14).</p>
-     */
-    private static Long dossierId(ToolContext contexte) {
-        Object conversationId = contexte.getContext().get(CLE_CONVERSATION_ID);
-        if (conversationId == null) {
-            throw new IllegalStateException(
-                    "conversationId absent du ToolContext : le contrôleur doit le passer à chaque tour");
-        }
-        if (conversationId instanceof Long id) {
-            return id;
-        }
-        try {
-            return Long.valueOf(conversationId.toString());
-        } catch (NumberFormatException pasUnId) {
-            throw new IllegalStateException(
-                    "conversationId invalide : attendu l'id du dossier rendu par /conversations/start");
-        }
+        return dossierPersistenceService.creerOuMettreAJour(partiel);
     }
 }
+

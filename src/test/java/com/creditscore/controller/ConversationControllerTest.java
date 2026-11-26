@@ -56,7 +56,7 @@ class ConversationControllerTest {
         CalculsCredit calculs = new CalculsCredit();
         // Le contrôleur passe par CreditTools ; ToolsService appartient au pipeline JPA, qui n'est
         // pas encore branché ici — son service de persistance est donc simulé.
-        toolsService = new ToolsService(dossiers, mock(DossierPersistenceService.class));
+        toolsService = new ToolsService(mock(DossierPersistenceService.class));
         controller = new ConversationController(chatClient, new CreditTools(dossiers, calculs), toolsService,
                 new EtatChatService(dossiers, calculs), dossiers, new SaisieDirecteService(dossiers),
                 mock(TokenUsageService.class));

@@ -13,7 +13,7 @@ import com.fasterxml.jackson.annotation.JsonValue;
  * {@link TypeCredit#CONSOMMATION} ; il est remis à {@code null} sinon
  * (invariant porté par {@link Dossier#setTypeCredit(TypeCredit)}).</p>
  */
-public enum SousTypeConso {
+public enum SousTypeConso implements CodeEnum {
 
     PRET_PERSONNEL("pret_personnel", "Prêt personnel"),
     AUTO_MOTO("auto_moto", "Crédit auto / moto"),
@@ -32,6 +32,7 @@ public enum SousTypeConso {
     }
 
     /** Code transporté en JSON et dans les arguments du LLM. */
+    @Override
     @JsonValue
     public String code() {
         return code;
@@ -44,15 +45,6 @@ public enum SousTypeConso {
 
     @JsonCreator
     public static SousTypeConso depuisCode(String code) {
-        if (code == null || code.isBlank()) {
-            return null;
-        }
-        String recherche = code.trim().toLowerCase();
-        for (SousTypeConso sousType : values()) {
-            if (sousType.code.equals(recherche)) {
-                return sousType;
-            }
-        }
-        throw new IllegalArgumentException("sous_type_conso inconnu : " + code);
+        return CodeEnum.depuisCode(values(), code, "sous_type_conso inconnu");
     }
 }

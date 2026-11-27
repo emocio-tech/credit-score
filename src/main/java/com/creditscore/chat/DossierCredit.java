@@ -28,6 +28,16 @@ public class DossierCredit {
     private Double revenusNetsMensuels;
     private Double creditsEnCoursMensuels;
 
+    /** Immobilier est le parcours par défaut tant que le type n'est pas choisi. */
+    public boolean estImmobilier() {
+        return typeCredit != TypeCredit.AUTO;
+    }
+
+    /** Code du type en minuscules (« immobilier », « auto »), null s'il n'est pas choisi. */
+    public String codeType() {
+        return typeCredit == null ? null : typeCredit.name().toLowerCase();
+    }
+
     /** Efface les champs propres à l'autre type quand l'utilisateur change de type de crédit. */
     public void viderChampsSpecifiques() {
         prixBien = null;

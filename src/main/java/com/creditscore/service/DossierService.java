@@ -57,6 +57,11 @@ public class DossierService {
         refus.put(conversationId, raison);
     }
 
+    /** true si un refus a été noté ce tour (sans l'effacer). */
+    public boolean aUnRefus(String conversationId) {
+        return refus.containsKey(conversationId);
+    }
+
     /** Renvoie puis efface le refus du tour (null s'il n'y en a pas). */
     public String retirerRefus(String conversationId) {
         return refus.remove(conversationId);
@@ -97,10 +102,7 @@ public class DossierService {
             }
 
             List<String> changes = new ArrayList<>();
-            if (typeFixe) {
-                d.setTypeCredit(TypeCredit.IMMOBILIER);
-                changes.add("type_credit");
-            }
+            fixerType(d, TypeCredit.IMMOBILIER, typeFixe, changes);
             maj(changes, "prix_bien", prixBien, d.getPrixBien(), d::setPrixBien);
             maj(changes, "apport", apport, d.getApport(), d::setApport);
             maj(changes, "bien_neuf", bienNeuf, d.getBienNeuf(), d::setBienNeuf);
@@ -125,10 +127,7 @@ public class DossierService {
             entre("duree_mois", dureeMois, 6, 96);
 
             List<String> changes = new ArrayList<>();
-            if (typeFixe) {
-                d.setTypeCredit(TypeCredit.AUTO);
-                changes.add("type_credit");
-            }
+            fixerType(d, TypeCredit.AUTO, typeFixe, changes);
             maj(changes, "montant_vehicule", montantVehicule, d.getMontantVehicule(), d::setMontantVehicule);
             maj(changes, "vehicule_occasion", vehiculeOccasion, d.getVehiculeOccasion(), d::setVehiculeOccasion);
             maj(changes, "duree_mois", dureeMois, d.getDureeMois(), d::setDureeMois);
@@ -160,7 +159,7 @@ public class DossierService {
     public Map<String, Object> valeurs(String conversationId) {
         DossierCredit d = obtenir(conversationId);
         Map<String, Object> v = new LinkedHashMap<>();
-        v.put("type_credit", d.getTypeCredit() == null ? null : d.getTypeCredit().name().toLowerCase());
+        v.put("type_credit", d.codeType());
         v.put("prix_bien", d.getPrixBien());
         v.put("apport", d.getApport());
         v.put("bien_neuf", d.getBienNeuf());
@@ -175,10 +174,9 @@ public class DossierService {
 
     /** Champs à remplir, dans l'ordre des questions, selon le type de crédit (immobilier par défaut). */
     public List<String> parcours(String conversationId) {
-        TypeCredit type = obtenir(conversationId).getTypeCredit();
-        List<String> specifiques = type == TypeCredit.AUTO
-                ? List.of("montant_vehicule", "vehicule_occasion")
-                : List.of("prix_bien", "apport", "bien_neuf");
+        List<String> specifiques = obtenir(conversationId).estImmobilier()
+                ? List.of("prix_bien", "apport", "bien_neuf")
+                : List.of("montant_vehicule", "vehicule_occasion");
         List<String> p = new ArrayList<>();
         p.add("type_credit");
         p.addAll(specifiques);
@@ -223,10 +221,13 @@ public class DossierService {
             case "bien_neuf" -> "si le bien est neuf ou ancien — enregistre avec renseignerCreditImmobilier, paramètre bienNeuf";
             case "montant_vehicule" -> "le prix du véhicule — enregistre avec renseignerCreditAuto, paramètre montantVehicule";
             case "vehicule_occasion" -> "si le véhicule est neuf ou d'occasion — enregistre avec renseignerCreditAuto, paramètre vehiculeOccasion";
-            case "duree_mois" -> "la durée de remboursement — enregistre avec l'outil du type de crédit, paramètre dureeMois (en mois)";
+            case "duree_mois" -> "la durée de remboursement — l'utilisateur peut répondre en années (« 20 ans ») ou en mois : convertis toi-même en mois (années × 12 : 20 ans = 240, 25 ans = 300), ne lui demande jamais de le faire, puis enregistre avec renseignerCreditImmobilier (crédit immobilier) ou renseignerCreditAuto (crédit auto), paramètre dureeMois";
             case "nb_emprunteurs" -> "s'il emprunte seul ou à deux — enregistre avec renseignerEmprunteurs, paramètre nbEmprunteurs (1 ou 2)";
             case "revenus_nets_mensuels" -> "les revenus nets mensuels du foyer — enregistre avec renseignerEmprunteurs, paramètre revenusNetsMensuels";
-            case "credits_en_cours_mensuels" -> "les mensualités de crédits en cours (0 si aucun) — enregistre avec renseignerEmprunteurs, paramètre creditsEnCoursMensuels";
+            case "credits_en_cours_mensuels" -> "les mensualités de crédits en cours — enregistre avec renseignerEmprunteurs, paramètre creditsEnCoursMensuels. "
+                    + "Si le client répond « Aucun crédit », « aucun », « non », « pas de crédit » ou équivalent, "
+                    + "appelle OBLIGATOIREMENT renseignerEmprunteurs avec creditsEnCoursMensuels = 0 (le zéro est une valeur valide, "
+                    + "ne l'omets pas) ; ne pose pas la question une seconde fois";
             default -> champ;
         } + ". N'écris jamais « Noté » si tu n'as pas appelé l'outil.";
     }
@@ -236,7 +237,7 @@ public class DossierService {
         if (champ == null) {
             return List.of();
         }
-        boolean immo = obtenir(conversationId).getTypeCredit() != TypeCredit.AUTO;
+        boolean immo = obtenir(conversationId).estImmobilier();
         return switch (champ) {
             case "type_credit" -> List.of("Crédit immobilier", "Crédit auto");
             case "apport" -> List.of("Pas d'apport");
@@ -282,9 +283,17 @@ public class DossierService {
         }
         if (d.getTypeCredit() != attendu) {
             throw new IllegalArgumentException("votre dossier concerne un crédit "
-                    + d.getTypeCredit().name().toLowerCase() + " ; pour changer de projet, précisez-le");
+                    + d.codeType() + " ; pour changer de projet, précisez-le");
         }
         return false;
+    }
+
+    /** Fixe le type implicitement choisi par l'outil appelé (voir {@link #assurerType}) et note le changement. */
+    private static void fixerType(DossierCredit d, TypeCredit type, boolean typeFixe, List<String> changes) {
+        if (typeFixe) {
+            d.setTypeCredit(type);
+            changes.add("type_credit");
+        }
     }
 
     private static void positif(String champ, Double v) {

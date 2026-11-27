@@ -23,6 +23,9 @@
              est un 27, que seules les versions recentes de Lombok savent traiter. -->
         <lombok.version>1.18.48</lombok.version>
         <spring-ai.version>1.0.0</spring-ai.version>
+        <!-- Surcharge de la version geree par Spring Boot (1.14.19) : Mockito ne peut pas simuler de classe
+             concrete sur Java 25 avec Byte Buddy < 1.17.7. -->
+        <byte-buddy.version>1.17.8</byte-buddy.version>
     </properties>
 
     <dependencyManagement>

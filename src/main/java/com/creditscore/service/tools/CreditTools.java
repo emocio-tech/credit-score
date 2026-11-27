@@ -27,7 +27,7 @@ import static com.creditscore.service.FormatFrancais.euros;
 public class CreditTools {
 
     /** Clé du message de l'utilisateur dans le ToolContext (facultative : sans elle, aucune vérification). */
-    private static final String CLE_MESSAGE_UTILISATEUR = "messageUtilisateur";
+    public static final String CLE_MESSAGE_UTILISATEUR = "messageUtilisateur";
 
     private final DossierService dossiers;
     private final CalculsCredit calculs;
@@ -169,7 +169,7 @@ public class CreditTools {
 
     /** conversationId transmis par le contrôleur via .toolContext(...) — jamais fourni par le LLM. */
     private static String conversationId(ToolContext toolContext) {
-        Object id = toolContext == null ? null : toolContext.getContext().get(ToolsService.CLE_CONVERSATION_ID);
+        Object id = toolContext == null ? null : toolContext.getContext().get(PersistenceTools.CLE_CONVERSATION_ID);
         if (id == null) {
             throw new IllegalStateException("conversationId absent du ToolContext");
         }

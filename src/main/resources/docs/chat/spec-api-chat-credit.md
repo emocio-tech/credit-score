@@ -367,7 +367,7 @@ Un seul outil. Paramètres = les 9 champs du § 5.1, **tous facultatifs** (pas d
 Avec Spring AI, `ChatClient` exécute lui-même les appels d'outil : il envoie la requête, exécute le tool demandé par le modèle, renvoie le résultat au modèle, puis récupère le texte final.
 
 1. Le contrôleur construit le prompt système : texte fixe (§ 7.2) + accueil déjà affiché + dossier actuel + prochaine question.
-2. `chatClient.prompt().system(…).user(message).advisors(mémoire, conversationId).tools(toolsService).toolContext({conversationId}).call()`.
+2. `chatClient.prompt().system(…).user(message).advisors(mémoire, conversationId).tools(persistanceTools).toolContext({conversationId}).call()`.
 3. Le tool `mettreAJourDossier` lit le `conversationId` dans le `ToolContext`, valide (§ 5.2), enregistre, renvoie `ok` ou `valeur refusée : …`.
 4. Le texte final devient `content` ; le contrôleur ajoute les champs du § 4.3 à partir du dossier.
 

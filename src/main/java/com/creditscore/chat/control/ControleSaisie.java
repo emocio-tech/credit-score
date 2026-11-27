@@ -6,7 +6,6 @@ import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -23,7 +22,6 @@ public final class ControleSaisie {
             "auto|voiture|vehicule|moto|scooter|camping|utilitaire|4x4|berline|citadine");
 
     private static final Pattern ANS = Pattern.compile("\\b(an|ans|annee|annees)\\b");
-    private static final Pattern MONTANT_NEGATIF = Pattern.compile("(?s).*-\\s*\\d.*");
     private static final Pattern MOT_NON = Pattern.compile("(?s).*\\bnon\\b.*");
     private static final Pattern NOMBRE = Pattern.compile("(\\d+(?:\\.\\d+)?)\\s*(k\\b|keur|mille|millions?|m\\b)?");
 
@@ -111,83 +109,7 @@ public final class ControleSaisie {
                 : contient(m, "neuf", "neuve", "zero km");
     }
 
-    // ---------- Lecture directe des réponses simples (sans LLM) ----------
-
-    /** IMMOBILIER ou AUTO si un seul des deux est mentionné. */
-    public static Optional<TypeCredit> lireType(String message) {
-        String m = normaliser(message);
-        boolean immo = MOTS_IMMOBILIER.matcher(m).find();
-        boolean auto = MOTS_AUTO.matcher(m).find();
-        if (immo == auto) {
-            return Optional.empty();
-        }
-        return Optional.of(immo ? TypeCredit.IMMOBILIER : TypeCredit.AUTO);
-    }
-
-    /** true = neuf, false = ancien ; vide si aucun ou les deux. */
-    public static Optional<Boolean> lireNeuf(String message) {
-        boolean neuf = neufMentionne(message, true);
-        boolean ancien = neufMentionne(message, false);
-        return neuf == ancien ? Optional.empty() : Optional.of(neuf);
-    }
-
-    /** true = occasion, false = neuf ; vide si aucun ou les deux. */
-    public static Optional<Boolean> lireOccasion(String message) {
-        boolean occasion = occasionMentionnee(message, true);
-        boolean neuf = occasionMentionnee(message, false);
-        return occasion == neuf ? Optional.empty() : Optional.of(occasion);
-    }
-
-    /** 1 (seul) ou 2 (à deux) ; vide si ambigu. */
-    public static Optional<Integer> lireNbEmprunteurs(String message) {
-        boolean un = nbEmprunteursMentionne(message, 1);
-        boolean deux = nbEmprunteursMentionne(message, 2);
-        return un == deux ? Optional.empty() : Optional.of(un ? 1 : 2);
-    }
-
-    /** Un seul montant dans le message (ou 0 si « aucun », « pas de »…) ; vide si aucun, plusieurs ou négatif. */
-    public static Optional<Double> lireMontant(String message) {
-        if (estNegatif(message)) {
-            return Optional.empty(); // montant négatif : laissé au LLM / à la validation
-        }
-        List<Double> n = nombres(message);
-        if (n.size() == 1) {
-            return Optional.of(n.get(0));
-        }
-        if (n.isEmpty() && zeroMentionne(message)) {
-            return Optional.of(0.0);
-        }
-        return Optional.empty();
-    }
-
-    /** Durée en mois : « 20 ans » → 240, « 200 mois » → 200 ; nombre seul : années si petit, mois sinon. */
-    public static Optional<Integer> lireDuree(String message, boolean immobilier) {
-        List<Double> n = nombres(message);
-        if (n.size() != 1) {
-            return Optional.empty();
-        }
-        double v = n.get(0);
-        String m = normaliser(message);
-        boolean ans = ANS.matcher(m).find();
-        boolean mois = m.contains("mois");
-        if (ans && !mois) {
-            return Optional.of((int) Math.round(v * 12));
-        }
-        if (mois && !ans) {
-            return Optional.of((int) Math.round(v));
-        }
-        if (!ans && !mois) {
-            return Optional.of((int) Math.round(v <= (immobilier ? 35 : 10) ? v * 12 : v));
-        }
-        return Optional.empty();
-    }
-
     // ---------- Outils ----------
-
-    /** {@code true} si le message contient un montant précédé d'un signe moins (« -500 »). */
-    public static boolean estNegatif(String message) {
-        return MONTANT_NEGATIF.matcher(message).matches();
-    }
 
     private static boolean zeroMentionne(String message) {
         String m = normaliser(message);

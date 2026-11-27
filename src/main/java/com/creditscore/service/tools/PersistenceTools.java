@@ -11,10 +11,12 @@ import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 @RequiredArgsConstructor
-public class ToolsService {
+public class PersistenceTools {
 
     /**
      * Clé du {@code conversationId} dans le {@link ToolContext} (spec 001 § 4.2, CA-14). La valeur
@@ -23,6 +25,9 @@ public class ToolsService {
     public static final String CLE_CONVERSATION_ID = "conversationId";
 
     private final DossierPersistenceService dossierPersistenceService;
+
+    /** Id du dossier H2 déjà créé pour chaque conversation (évite les doublons si le LLM rappelle l'outil). */
+    private final Map<String, Long> dossiersParConversation = new ConcurrentHashMap<>();
 
     /**
      * Unique outil du parcours de demande de crédit — spec 001 § 7.3.
@@ -72,7 +77,16 @@ public class ToolsService {
         Dossier partiel = new Dossier(typeCredit, sousTypeConso, montant_souhaite, prix_bien, apport,
                 null, nb_emprunteurs, revenus_nets_mensuels, credits_en_cours_mensuels, duree_mois);
 
-        return dossierPersistenceService.creerOuMettreAJour(partiel);
+        // Une conversation = une seule ligne en base : un nouvel appel met à jour le dossier déjà enregistré
+        Object conversation = contexte == null ? null : contexte.getContext().get(CLE_CONVERSATION_ID);
+        Long dossierId = conversation == null ? null : dossiersParConversation.get(conversation.toString());
+
+        Dossier enregistre = dossierPersistenceService.creerOuMettreAJour(
+                dossierId == null ? partiel : partiel.avecId(dossierId));
+        if (conversation != null && enregistre != null) {
+            dossiersParConversation.put(conversation.toString(), enregistre.getId());
+        }
+        return enregistre;
     }
 }
 

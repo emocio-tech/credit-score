@@ -49,12 +49,16 @@ public interface ConversationControllerDoc {
             @Parameter(description = "UUID of the conversation returned by /conversations/start", required = true)
             @PathVariable String conversationId,
             @RequestBody(
-                    description = "The user's plain-text message",
+                    description = "The user's message",
                     required = true,
                     content = @Content(
-                            mediaType = "text/plain",
-                            examples = @ExampleObject(value = "Je voudrais connaître mon score de crédit."))
+                            mediaType = "application/json",
+                            examples = @ExampleObject(value = "{\"message\": \"Je voudrais connaître mon score de crédit.\"}"))
             )
-            String message
+            MessageRequest request
     );
+
+    /** Corps JSON de POST /conversations/{id}/messages : { "message": "…" }. */
+    record MessageRequest(String message) {
+    }
 }

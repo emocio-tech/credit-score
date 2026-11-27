@@ -92,9 +92,9 @@ Le script envoie un JSON sur `/api/conversations/<conversationId>/messages`. L'`
                                          ▼
                             ┌──────────────────────────┐
                             │   ConversationService    │  orchestration d'un tour
-                            └─┬────────┬───────────┬───┘
-         ┌────────────────────┘        │           └─────────────────────┐
-         ▼                             ▼                                 ▼
+                            └──────────┬───────────┬───┘
+                                       │           └─────────────────────┐
+                                       ▼                                 ▼
                 ┌───────────────────────┐          ┌─────────────────────┐
                 │ ChatClient (Spring AI)│          │   EtatChatService   │
                 │ + mémoire de conv.    │          │ construit EtatChat, │
